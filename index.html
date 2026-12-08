@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Бродилка онлайн</title>
+<meta name="description" content="Онлайн-бродилка с кубиком и примерами для друзей">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#fff6e0;--card:#fff;--tx:#3b2a1a;--ac:#ff7043;--ac2:#26a69a;--line:#f0d9a8}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#2b2233;--card:#3a2f45;--tx:#fdf3e3;--line:#5a4a6a}}
+:root[data-theme="dark"]{--bg:#2b2233;--card:#3a2f45;--tx:#fdf3e3;--line:#5a4a6a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:"Trebuchet MS","Comic Sans MS",system-ui,sans-serif;min-height:100vh}
+main{max-width:720px;margin:0 auto;padding:14px}
+h1{text-align:center;margin:6px 0 12px;font-size:28px}
+.card{background:var(--card);border:3px solid var(--line);border-radius:20px;padding:14px;margin-bottom:12px}
+button,input{font:inherit;border-radius:14px;border:3px solid var(--line);padding:10px 14px;color:var(--tx);background:var(--card)}
+button{cursor:pointer;background:var(--ac);color:#fff;border-color:var(--ac);font-weight:700;margin:4px 4px 4px 0}
+button.alt{background:var(--ac2);border-color:var(--ac2)}button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.avs button{background:var(--card);border-color:var(--line);padding:4px}.avs button.on{border-color:var(--ac)}
+.board{position:relative;width:100%;aspect-ratio:1000/660;border-radius:18px;border:4px solid #7cb342;overflow:hidden;container-type:inline-size;margin-bottom:12px}
+.cell{position:absolute;width:6.6%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:2.7cqw;border:3px solid #d8d49c;background:#f4f0cc;color:#5b5a1a;z-index:2;box-shadow:0 2px 3px rgba(0,0,0,.25)}
+.cell.x{border:4px solid #2f7fd0;background:#fffbe6}.cell.s{background:#e53935;border-color:#c62828;color:#fff}.cell.m{background:#ec407a;border-color:#c2185b;color:#fff}
+.tok{position:absolute;width:4.6%;aspect-ratio:1;transform:translate(-50%,-50%);transition:all .5s;z-index:3;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
+.leg{position:absolute;right:1.5%;bottom:2%;background:rgba(255,255,255,.88);color:#3b2a1a;border-radius:10px;padding:.8cqw 1.4cqw;font-size:1.9cqw;font-weight:700;z-index:4}.leg i{display:inline-block;width:2.2cqw;height:2.2cqw;border-radius:50%;vertical-align:middle;margin-right:.8cqw}
+.die{display:block;margin:10px auto;font-size:96px;line-height:1;background:#fff;color:#222;border:4px solid var(--ac);border-radius:24px;padding:4px 18px;animation:bob 1s infinite}
+@keyframes bob{50%{transform:translateY(-8px) rotate(4deg)}}
+.pl{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:30px;border:3px solid var(--line)}.pl.cur{border-color:var(--ac);background:rgba(255,112,67,.15)}
+#cf{position:fixed;inset:0;pointer-events:none;z-index:9}
+.msg{text-align:center;font-weight:700;min-height:24px}
+</style></head><body><main>
+<h1>🎲 Бродилка</h1><div id="app"></div></main><canvas id="cf"></canvas>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const FIN=35,S=a=>new Set(a.map(x=>x-1)),EXTRA=S([3,6,9,14,17,24,31,34]),SKIP=S([11,19,28,32]),MATH=S([4,8,13,22,25]),JUMP={4:6,9:11,15:17,32:34};
+const XY=[[310,562],[365,545],[355,492],[318,437],[270,408],[233,364],[210,300],[218,240],[228,178],[285,150],[350,148],[410,160],[455,200],[480,258],[488,322],[485,383],[470,447],[458,508],[450,565],[505,600],[555,568],[605,520],[607,465],[630,410],[685,400],[742,383],[800,380],[858,358],[822,298],[768,293],[715,320],[660,297],[600,265],[565,222],[565,168],[600,128]];
+const AVC=[['#ff8a65','cat'],['#ffb74d','fox'],['#81c784','frog'],['#ba68c8','bear']];
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function avatar(i,sz){const[c,t]=AVC[i%4];const ears=t=='cat'||t=='fox'?`<path d="M14 36 L18 8 L38 24Z M86 36 L82 8 L62 24Z" fill="${c}"/>`:`<circle cx="22" cy="22" r="13" fill="${c}"/><circle cx="78" cy="22" r="13" fill="${c}"/>`;
+const extra=t=='frog'?`<circle cx="32" cy="30" r="12" fill="#fff"/><circle cx="68" cy="30" r="12" fill="#fff"/>`:'';
+return `<svg width="${sz}" height="${sz}" viewBox="0 0 100 100">${ears}<circle cx="50" cy="56" r="38" fill="${c}" stroke="#5a3b00" stroke-width="3"/>${extra}<circle cx="36" cy="${t=='frog'?30:50}" r="6" fill="#222"/><circle cx="64" cy="${t=='frog'?30:50}" r="6" fill="#222"/><ellipse cx="50" cy="66" rx="12" ry="9" fill="#fff" opacity=".85"/><circle cx="50" cy="62" r="5" fill="${t=='bear'?'#222':'#e91e63'}"/><path d="M40 76 Q50 84 60 76" stroke="#222" stroke-width="3" fill="none"/></svg>`}
+let db=null,me='p'+Math.random().toString(36).slice(2,8),mode=null,code='',G=null,P=[],unsubs=[],myName='',myAv=0,busy=false,cfN=-1,err='';
+db=!!window.Peer;
+let peer=null,conns={},hostConn=null,isHost=false;
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const mk=()=>{const k=rnd(0,2);if(k==0){const a=rnd(2,12),b=rnd(2,9);return{q:`${a} + ${b}`,a:a+b}}if(k==1){const b=rnd(2,9),a=b+rnd(1,9);return{q:`${a} − ${b}`,a:a-b}}const a=rnd(2,5),b=rnd(2,5);return{q:`${a} × ${b}`,a:a*b}};
+const cur=()=>G&&G.order[G.turn%G.order.length];
+const mine=()=>mode=='local'||cur()==me;
+function bcast(){const m={t:'state',P,G};Object.values(conns).forEach(c=>c.open&&c.send(m))}
+function save(g){G=g;render();if(mode!='online')return;if(isHost)bcast();else if(hostConn&&hostConn.open)hostConn.send({t:'g',g})}
+function onHostData(c,m){if(m.t=='join'){if(!P.find(p=>p.id==m.id))P.push({id:m.id,name:m.name,av:m.av});conns[m.id]=c;c.on('close',()=>{delete conns[m.id]});bcast();render()}else if(m.t=='g'){G=m.g;bcast();render()}}
+function joinRoom(c,create){code=c.toUpperCase().replace(/[^A-Z0-9]/g,'');if(!code)return;mode='online';isHost=!!create;err='Подключаемся…';render();
+if(create){peer=new Peer('brodilka-'+code);peer.on('open',()=>{err='';P=[{id:me,name:myName||'Игрок',av:myAv}];render()});
+peer.on('connection',c=>{c.on('data',m=>onHostData(c,m))});
+peer.on('error',e=>{err=e.type=='unavailable-id'?'Такой код уже занят, попробуй ещё раз':'Ошибка сети: '+e.type;mode=null;render()})}
+else{peer=new Peer();peer.on('open',()=>{hostConn=peer.connect('brodilka-'+code,{reliable:true});
+hostConn.on('open',()=>{err='';hostConn.send({t:'join',id:me,name:myName||'Игрок',av:myAv})});
+hostConn.on('data',m=>{if(m.t=='state'){P=m.P;G=m.G;render()}});
+hostConn.on('close',()=>{err='Хозяин комнаты вышел';G=null;mode=null;render()})});
+peer.on('error',e=>{err=e.type=='peer-unavailable'?'Комната не найдена':'Ошибка сети: '+e.type;mode=null;render()})}}
+function start(){const o=P.map(p=>p.id),names={},avs={},pos={};P.forEach(p=>{names[p.id]=p.name;avs[p.id]=p.av;pos[p.id]=0});save({status:'play',order:o,names,avs,pos,turn:0,winner:null,msg:'Игра началась!',task:null,skip:{},n:(G?G.n+1:1)})}
+function again(){start()}
+function roll(){if(busy||!mine()||G.task||G.status!='play')return;busy=true;const d=$('#die');let i=0;const t=setInterval(()=>{d.textContent='⚀⚁⚂⚃⚄⚅'[rnd(0,5)];if(++i>9){clearInterval(t);const r=rnd(1,6);d.textContent='⚀⚁⚂⚃⚄⚅'[r-1];setTimeout(()=>{busy=false;move(r)},600)}},80)}
+function nxt(g){for(;;){g.turn++;const c=g.order[g.turn%g.order.length];if(g.skip[c]){g.skip[c]=false;g.msg+=` ${g.names[c]} пропускает ход.`;continue}break}}
+function land(g,c,np){if(EXTRA.has(np))g.msg+=' 🔵 Дополнительный ход!';else{if(SKIP.has(np)){g.skip[c]=true;g.msg+=' 🔴 Пропуск хода!'}nxt(g)}}
+function move(r){const g=JSON.parse(JSON.stringify(G)),c=cur();let np=Math.min(FIN,g.pos[c]+r);g.msg=`${g.names[c]} выбросил(а) ${r}.`;
+if(JUMP[np]!=null){np=JUMP[np];g.msg+=` Стрелка! Вперёд на ${np+1}.`}g.pos[c]=np;
+if(np==FIN){g.status='done';g.winner=c;g.msg=`🏆 ${g.names[c]} первым дошёл(ла) до финиша!`}else if(MATH.has(np)){g.task=mk();g.msg+=' Реши пример!'}else land(g,c,np);save(g)}
+function answer(){const v=parseInt($('#ans').value,10),g=JSON.parse(JSON.stringify(G)),c=cur();
+if(v===g.task.a){g.msg=`✅ ${g.names[c]} решил(а) верно!`;g.task=null;land(g,c,g.pos[c])}else{g.pos[c]=Math.max(0,g.pos[c]-2);g.msg=`❌ ${g.names[c]} ошибся(лась): ${g.task.q} = ${g.task.a}. Назад на 2 клетки.`;g.task=null;nxt(g)}save(g)}
+function leave(){if(peer)peer.destroy();peer=null;conns={};hostConn=null;isHost=false;mode=null;G=null;P=[];code='';err='';render()}
+let BG='';
+function bg(){const f=(x,y,r)=>`<rect x="${x-r*.14}" y="${y}" width="${r*.28}" height="${r*1.1}" fill="#7a4a1d"/><circle cx="${x}" cy="${y}" r="${r}" fill="#58a02a"/><circle cx="${x-r*.3}" cy="${y-r*.3}" r="${r*.5}" fill="#6fb735"/>`+[[-.5,.1],[.2,-.5],[.5,.3],[-.1,.5],[.1,0]].map(a=>`<circle cx="${x+a[0]*r}" cy="${y+a[1]*r}" r="${r*.11}" fill="#ffd93b"/>`).join('');
+let s=`<svg viewBox="0 0 1000 660" style="position:absolute;inset:0;width:100%;height:100%"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9e8f5"/><stop offset=".1" stop-color="#b9d93e"/><stop offset="1" stop-color="#8dbb35"/></linearGradient><marker id="ar" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#fff"/></marker></defs><rect width="1000" height="660" fill="url(#g)"/>`;
+s+=f(80,70,62)+f(430,48,44)+f(930,60,36);
+s+=`<g transform="translate(790 70)"><rect x="0" y="40" width="120" height="85" fill="#c98a4b"/><path d="M-12 45 L60 -5 L132 45Z" fill="#d9442f"/><rect x="30" y="62" width="60" height="45" fill="#fff6dd"/><rect x="22" y="58" width="12" height="55" fill="#4a90d9"/><rect x="86" y="58" width="12" height="55" fill="#4a90d9"/></g>`;
+for(let i=0;i<7;i++)s+=`<rect x="${900+i*14}" y="170" width="9" height="50" fill="#b07a3c"/>`;
+s+=`<rect x="895" y="185" width="105" height="7" fill="#c48d4a"/><rect x="895" y="202" width="105" height="7" fill="#c48d4a"/>`;
+s+=`<g transform="translate(330 300)"><circle r="26" fill="#ffc400"/><circle r="12" fill="#6d3d14"/></g><rect x="326" y="326" width="8" height="40" fill="#3c8a2a"/>`;
+s+=`<ellipse cx="90" cy="610" rx="55" ry="22" fill="#e8c35a"/><path d="M40 610 Q90 520 140 610Z" fill="#f0d26a"/>`;
+[[40,640],[940,520],[925,625],[660,640]].forEach(p=>s+=`<circle cx="${p[0]}" cy="${p[1]}" r="22" fill="#3f8f2b"/>`+[0,1,2].map(k=>`<circle cx="${p[0]-9+k*9}" cy="${p[1]-4+k*3}" r="5" fill="#e53935"/>`).join(''));
+let seed=7;const rn=()=>(seed=(seed*9301+49297)%233280)/233280;
+for(let k=0;k<70;k++){const x=rn()*1000,y=60+rn()*580;if(XY.some(p=>Math.hypot(p[0]-x,p[1]-y)<58)||(x>780&&y<240)||(x<140&&y<150))continue;s+=`<circle cx="${x}" cy="${y}" r="6" fill="${k%3?'#fff':'#ffe14d'}"/><circle cx="${x}" cy="${y}" r="2.5" fill="#f5a623"/>`}
+let d=`M${XY[0]}`;for(let i=1;i<XY.length-1;i++){const m=[(XY[i][0]+XY[i+1][0])/2,(XY[i][1]+XY[i+1][1])/2];d+=` Q${XY[i]} ${m}`}d+=` L${XY[35]}`;
+s+=`<path d="${d}" fill="none" stroke="#c4d672" stroke-width="76" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#e9eebb" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"/>`;
+for(const a in JUMP){const p=XY[a],q=XY[JUMP[a]],mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2,dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy)||1;s+=`<path d="M${p[0]-dy/L*36} ${p[1]+dx/L*36} Q${mx-dy/L*70} ${my+dx/L*70} ${q[0]-dy/L*36} ${q[1]+dx/L*36}" fill="none" stroke="#fff" stroke-width="4" marker-end="url(#ar)"/>`}
+s+=`<rect x="262" y="590" width="100" height="30" rx="6" fill="#e53935"/><text x="312" y="612" font-size="20" font-weight="800" text-anchor="middle" fill="#fff" font-family="Trebuchet MS,sans-serif">СТАРТ</text><rect x="545" y="70" width="110" height="30" rx="15" fill="#fff"/><text x="600" y="92" font-size="20" font-weight="800" text-anchor="middle" fill="#e53935" font-family="Trebuchet MS,sans-serif">ФИНИШ</text></svg>`;return s}
+function boardHTML(){if(!BG)BG=bg();let h='<div class="board">'+BG;
+XY.forEach((p,i)=>{const t=MATH.has(i)?'m':SKIP.has(i)?'s':EXTRA.has(i)?'x':'';h+=`<div class="cell ${t}" style="left:${p[0]/10}%;top:${p[1]/6.6}%">${i+1}</div>`});
+const dx=[-1.9,1.9,-1.9,1.9],dy=[-2.4,-2.4,2.4,2.4];
+G.order.forEach((id,k)=>{const p=XY[G.pos[id]];h+=`<div class="tok" style="left:${p[0]/10+dx[k%4]}%;top:${p[1]/6.6+dy[k%4]}%">${avatar(G.avs[id],'100%')}</div>`});
+return h+`<div class="leg"><i style="border:3px solid #2f7fd0;background:#fffbe6"></i>Дополнительный ход<br><i style="background:#e53935"></i>Пропусти ход<br><i style="background:#ec407a"></i>Пример</div></div>`}
+function render(){const a=$('#app');if(!a)return;let h='';
+if(!mode){h=`<div class="card"><b>Твоё имя</b><br><input id="nm" maxlength="14" placeholder="Имя" value="${esc(myName)}"> <div class="row avs" style="margin-top:8px">${[0,1,2,3].map(i=>`<button class="${i==myAv?'on':''}" onclick="myName=$('#nm').value;myAv=${i};render()">${avatar(i,52)}</button>`).join('')}</div></div>
+<div class="card"><button ${db?'':'disabled'} onclick="myName=$('#nm').value||'Игрок';joinRoom(Math.random().toString(36).slice(2,6),true)">🌍 Создать онлайн-комнату</button>
+<div class="row" style="margin-top:8px"><input id="cd" placeholder="Код комнаты" size="8" maxlength="6"><button class="alt" ${db?'':'disabled'} onclick="myName=$('#nm').value||'Игрок';joinRoom($('#cd').value)">Войти по коду</button></div>
+${db?'':'<p>Онлайн недоступен: нет интернета или не загрузилась библиотека PeerJS.</p>'}<hr><button class="alt" onclick="mode='local';P=[{id:'a',name:'Игрок 1',av:0},{id:'b',name:'Игрок 2',av:1}];render()">👥 Играть на одном экране</button></div>`}
+else if(!G){h=`<div class="card"><button class="alt" style="float:right" onclick="leave()">Выйти</button>${mode=='online'?`<h3>Комната: <span style="letter-spacing:3px">${esc(code)}</span></h3><p>Отправь друзьям код (или ссылку на страницу) — они вводят его и заходят.</p>`:'<h3>Игра на одном экране</h3>'}
+<div class="row">${P.map(p=>`<span class="pl">${avatar(p.av,36)}${esc(p.name)}${p.id==me?' (ты)':''}</span>`).join('')}</div><br>
+${mode=='local'&&P.length<4?`<button class="alt" onclick="P.push({id:'x'+P.length,name:'Игрок '+(P.length+1),av:P.length});render()">+ игрок</button>`:''}
+<button ${P.length<2&&mode=='online'||mode=='online'&&!isHost?'disabled':''} onclick="start()">▶ Начать игру</button>${mode=='online'&&!isHost?'<p>Ждём, когда хозяин начнёт…</p>':''}${mode=='online'&&P.length<2?'<p>Ждём второго игрока…</p>':''}</div>`}
+else{const c=cur();h=`<div class="card"><div class="row">${G.order.map(id=>`<span class="pl ${id==c&&G.status=='play'?'cur':''}">${avatar(G.avs[id],32)}${esc(G.names[id])}</span>`).join('')}<button class="alt" style="margin-left:auto" onclick="leave()">Выйти</button></div></div>`+boardHTML();
+h+=`<div class="card"><div class="msg">${esc(G.msg||'')}</div>`;
+if(G.status=='done')h+=`<div style="text-align:center"><button onclick="again()">🔄 Играть заново</button></div>`;
+else if(G.task){h+=mine()?`<div style="text-align:center;font-size:30px;font-weight:700">${esc(G.task.q)} = ?<br><input id="ans" type="number" inputmode="numeric" style="width:110px;font-size:26px;text-align:center" autofocus> <button onclick="answer()">Ответить</button></div>`:`<div class="msg">${esc(G.names[c])} решает пример…</div>`}
+else h+=mine()?`<button class="die" id="die" onclick="roll()">🎲</button><div class="msg">Нажми на кубик!</div>`:`<div class="msg">Ходит ${esc(G.names[c])}…</div>`;
+h+=`</div>`}
+if(err)h+=`<p class="msg">${esc(err)}</p>`;
+const f=document.activeElement&&document.activeElement.id,v=f&&document.activeElement.value;a.innerHTML=h;if(f&&$('#'+f)&&f!='die'){$('#'+f).value=v;$('#'+f).focus()}
+if(G&&G.status=='done'&&cfN!==G.n){cfN=G.n;confetti()}if(G&&G.status=='play')cfN=-1}
+function confetti(){const c=$('#cf'),x=c.getContext('2d');c.width=innerWidth;c.height=innerHeight;const ps=Array.from({length:200},()=>({x:Math.random()*c.width,y:-Math.random()*c.height,s:rnd(5,11),v:rnd(2,6),w:Math.random()*2-1,c:`hsl(${rnd(0,360)},90%,60%)`}));let t=0;(function f(){x.clearRect(0,0,c.width,c.height);ps.forEach(p=>{p.y+=p.v;p.x+=p.w*2+Math.sin(p.y/20);x.fillStyle=p.c;x.fillRect(p.x,p.y,p.s,p.s*.6)});if(++t<300)requestAnimationFrame(f);else x.clearRect(0,0,c.width,c.height)})()}
+render();
+</script></body></html>
